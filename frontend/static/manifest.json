@@ -1,0 +1,9 @@
+{
+  "name": "Smart Metro Mobility & Flow Predictor",
+  "short_name": "SmartMetro",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#1d4ed8",
+  "description": "CSV-driven Metro Passenger Flow Prediction, Gemini AI Travel Assistant, Station Navigation, Lost & Found, and Expense PWA."
+}

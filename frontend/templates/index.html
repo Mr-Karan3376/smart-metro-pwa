@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <title>Smart Metro Mobility & Passenger Flow PWA</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <div class="brand">
+        <div class="brand-icon">🚇</div>
+        <div>
+          <h1 id="ui-title">Smart Metro Mobility PWA</h1>
+          <p id="ui-sub">Adaptive Passenger Flow Prediction & Hybrid AI Commuter Assistant</p>
+        </div>
+      </div>
+      <div class="nav-controls">
+        <div class="lang-group">
+          <button class="lang-btn active" data-lang="en">English</button>
+          <button class="lang-btn" data-lang="te">తెలుగు</button>
+          <button class="lang-btn" data-lang="hi">हिन्दी</button>
+        </div>
+        <button class="nav-pill" id="toggle-guide-btn">📖 Guide</button>
+        <button class="nav-pill" id="open-ai-modal">⚙️ AI: <span id="nav-ai-mode">Checking...</span></button>
+        <span class="pwa-badge" id="pwa-status">⚡ PWA Ready</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="guide-card" id="guide-card">
+      <div class="card-head" style="margin-bottom:4px;">
+        <strong style="color:var(--primary-hover); font-size:0.94rem;">📖 How to Use Smart Metro PWA (4-Step Guide)</strong>
+        <button class="btn btn-secondary btn-sm" id="hide-guide-btn">Hide ✕</button>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-step"><strong>1. Crowd Predictor (CSV ML)</strong>Forecast hourly passenger volume trained from <code>data/metro_ridership.csv</code>—or upload your own AFC CSV to retrain live!</div>
+        <div class="guide-step"><strong>2. Station Nav & Fares</strong>Compute cross-line fares (Token vs. Smart Card), interchange bridges, and inspect indoor concourse/exit guides.</div>
+        <div class="guide-step"><strong>3. Hybrid AI Travel Assistant</strong>Works offline out of the box—or paste a free Gemini key in <em>⚙️ AI Mode</em> for full English/Telugu/Hindi AI chat.</div>
+        <div class="guide-step"><strong>4. Commuter Tools & Offline PWA</strong>Log Lost & Found items, track monthly metro spend in Chart.js, and submit station feedback—backed by SQLite & Service Worker.</div>
+      </div>
+    </section>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="predict">📊 Crowd Predictor</button>
+      <button class="tab-btn" data-tab="navigate">🗺️ Station Nav & Facilities</button>
+      <button class="tab-btn" data-tab="assistant">💬 AI Travel Assistant</button>
+      <button class="tab-btn" data-tab="lostfound">🎒 Lost & Found</button>
+      <button class="tab-btn" data-tab="expenses">💳 Expense Tracker</button>
+      <button class="tab-btn" data-tab="feedback">📝 Feedback & Complaints</button>
+    </div>
+
+    <section id="tab-predict" class="tab-panel active">
+      <div class="metrics-strip" id="metrics-strip">Loading ML model metrics...</div>
+      <div class="two-col">
+        <div>
+          <div class="card">
+            <h2 class="card-title">Adaptive Passenger Flow Forecast (ML)</h2>
+            <form id="predict-form">
+              <div class="field"><label>Metro Station</label><select id="p-station"></select></div>
+              <div class="two-col">
+                <div class="field"><label>Hour of Day (6–22)</label><input type="number" id="p-hour" value="9" min="6" max="22" required /></div>
+                <div class="field">
+                  <label>Day of Week</label>
+                  <select id="p-dow">
+                    <option value="0">Monday</option><option value="1" selected>Tuesday</option><option value="2">Wednesday</option>
+                    <option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option>
+                  </select>
+                </div>
+              </div>
+              <div class="two-col">
+                <div class="field">
+                  <label>Weather Condition</label>
+                  <select id="p-weather">
+                    <option value="clear">Clear</option><option value="rain">Rain</option>
+                    <option value="heavy_rain">Heavy Rain</option><option value="heatwave">Heatwave</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Special Event / Festival?</label>
+                  <select id="p-event"><option value="false">Normal Day</option><option value="true">Yes (Match / Festival)</option></select>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;">🔮 Predict Passenger Flow</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">📂 Upload Custom AFC Ridership CSV (Live Retrain)</h3>
+            <p style="font-size:0.8rem; color:var(--muted); margin-bottom:8px;">Swap in any CSV with columns: <code>station_id,hour,day_of_week,weather,is_event,passengers</code>.</p>
+            <form id="retrain-form" style="display:flex; gap:8px; align-items:center;">
+              <input type="file" id="retrain-file" accept=".csv" required />
+              <button type="submit" class="btn btn-accent btn-sm">Retrain ML</button>
+            </form>
+            <div id="retrain-out" style="margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Live Forecast & Hourly Crowd Curve (06:00–22:00)</h2>
+          <div id="predict-result" class="banner banner-info">Select a station and click Predict Passenger Flow.</div>
+          <div class="chart-box"><canvas id="flow-chart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-navigate" class="tab-panel">
+      <div class="two-col">
+        <div class="card">
+          <h2 class="card-title">🧭 Route & Fare Calculator</h2>
+          <form id="route-form">
+            <div class="field"><label>Origin Station</label><select id="r-orig"></select></div>
+            <div class="field"><label>Destination Station</label><select id="r-dest"></select></div>
+            <button type="submit" class="btn btn-primary">Calculate Route & Fare</button>
+          </form>
+          <div id="route-out" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">🏢 Indoor Station Guide & Smart Facilities</h2>
+          <div class="field"><label>Inspect Station</label><select id="nav-station"></select></div>
+          <div id="station-guide-out"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-assistant" class="tab-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">💬 SmartMetro Hybrid AI Assistant (Gemini 2.5 Flash + Offline Engine)</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="clear-chat-btn">Clear Chat</button>
+        </div>
+        <div class="sample-row">
+          <button type="button" class="sample-chip chat-quick" data-q="Miyapur to HITEC City fare and interchange?">Miyapur → HITEC City Fare</button>
+          <button type="button" class="sample-chip chat-quick" data-q="What facilities are available at Ameerpet?">Ameerpet Facilities</button>
+          <button type="button" class="sample-chip chat-quick" data-q="What are the peak crowd hours?">Peak Crowd Hours</button>
+          <button type="button" class="sample-chip chat-quick" data-q="Is AI working right now?">Check AI Status</button>
+        </div>
+        <div class="chat-box" id="chat-box">
+          <div class="msg msg-ai">Hello! Ask me for a route & fare (e.g., "Miyapur to HITEC City"), station facilities, train timings, or click a quick prompt above.</div>
+        </div>
+        <form id="chat-form" style="display:flex; gap:8px;">
+          <input type="text" id="chat-input" placeholder="Ask about routes, fares, timings, facilities..." maxlength="500" required />
+          <button type="button" class="btn btn-secondary" id="voice-btn" title="Voice Input">🎙️</button>
+          <button type="submit" class="btn btn-accent" id="chat-btn">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="tab-lostfound" class="tab-panel">
+      <div class="two-col">
+        <div class="card">
+          <h2 class="card-title">Report Lost or Found Item</h2>
+          <form id="lf-form">
+            <div class="field"><label>Type</label><select id="lf-type"><option value="lost">Lost Item</option><option value="found">Found Item</option></select></div>
+            <div class="field"><label>Item Name</label><input type="text" id="lf-name" placeholder="e.g., Silver Smartwatch" required /></div>
+            <div class="field"><label>Station</label><select id="lf-station"></select></div>
+            <div class="field"><label>Description</label><input type="text" id="lf-desc" placeholder="Color, platform, approximate time" /></div>
+            <div class="field"><label>Contact / Desk Info</label><input type="text" id="lf-contact" placeholder="Phone or Station Desk" required /></div>
+            <button type="submit" class="btn btn-primary">Submit Report</button>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Lost & Found Registry</h2>
+            <input type="text" id="lf-search" placeholder="Search items..." style="width:190px;" />
+          </div>
+          <div id="lf-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-expenses" class="tab-panel">
+      <div class="two-col">
+        <div class="card">
+          <h2 class="card-title">Log Metro Trip Expense</h2>
+          <form id="exp-form">
+            <div class="field"><label>From</label><select id="exp-orig"></select></div>
+            <div class="field"><label>To</label><select id="exp-dest"></select></div>
+            <div class="two-col">
+              <div class="field"><label>Fare (₹ INR)</label><input type="number" id="exp-fare" value="35" min="1" max="2000" required /></div>
+              <div class="field">
+                <label>Payment Mode</label>
+                <select id="exp-mode"><option>Smart Card</option><option>UPI QR</option><option>Token Cash</option></select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Add Trip Expense</button>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Total Spend: <span id="exp-total">₹0</span></h2>
+          </div>
+          <div class="chart-box" style="height:210px;"><canvas id="exp-chart"></canvas></div>
+          <table style="margin-top:12px;">
+            <thead><tr><th>Date</th><th>Route</th><th>Mode</th><th>Fare</th></tr></thead>
+            <tbody id="exp-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-feedback" class="tab-panel">
+      <div class="two-col">
+        <div class="card">
+          <h2 class="card-title">Submit Station Feedback / Complaint</h2>
+          <form id="fb-form">
+            <div class="field"><label>Station</label><select id="fb-station"></select></div>
+            <div class="two-col">
+              <div class="field">
+                <label>Category</label>
+                <select id="fb-cat"><option>Crowd Management</option><option>Cleanliness</option><option>Escalator / Lift</option><option>Ticketing</option><option>Safety</option></select>
+              </div>
+              <div class="field"><label>Rating (1–5)</label><input type="number" id="fb-rating" value="4" min="1" max="5" required /></div>
+            </div>
+            <div class="field"><label>Feedback Message</label><textarea id="fb-msg" rows="3" placeholder="Share your suggestion or issue..." required></textarea></div>
+            <button type="submit" class="btn btn-primary">Submit Feedback</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Recent Commuter Feedback</h2>
+          <div id="fb-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="ai-modal">
+    <div class="modal-card">
+      <div class="card-head">
+        <h3 class="card-title">⚙️ AI Travel Assistant Settings</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="close-ai-modal">✕</button>
+      </div>
+      <p style="font-size:0.83rem; color:var(--muted); margin-bottom:12px;">Leave key blank to run 100% locally via Offline Engine, or paste a free Google AI Studio key for live Gemini 2.5 Flash (EN / తెలుగు / हिन्दी).</p>
+      <form id="ai-config-form">
+        <div class="field"><label>Google Gemini API Key</label><input type="password" id="cfg-key" placeholder="AIza..." /></div>
+        <div class="field">
+          <label>Gemini Model</label>
+          <select id="cfg-model">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Fast)</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Save AI Settings</button>
+        <div id="ai-cfg-status" class="banner banner-ok" style="display:none; margin-top:10px;"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
